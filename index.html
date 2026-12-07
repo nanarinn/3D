@@ -792,7 +792,7 @@ function initGL(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
   renderer.setClearColor(0x000000,0);
   renderer.outputEncoding=THREE.sRGBEncoding;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   scene=new THREE.Scene();scene.fog=new THREE.Fog(0x0B1119,13,30);
   cam=new THREE.PerspectiveCamera(36,1,.05,120);
@@ -802,7 +802,25 @@ var MC={},GEO={};
 function mat(k,o){if(MC[k])return MC[k];var m=new THREE.MeshStandardMaterial(o);MC[k]=m;structMats.push(m);return m}
 function phys(k,o){if(MC[k])return MC[k];var m=new THREE.MeshPhysicalMaterial(o);MC[k]=m;structMats.push(m);return m}
 function geo(k,f){if(!GEO[k])GEO[k]=f();return GEO[k]}
-function box(w,h,d,m){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m)}
+var RB={};
+function rgeo(w,h,d){
+  var k=[w,h,d].map(function(v){return v.toFixed(3)}).join('_');
+  if(RB[k])return RB[k];
+  var b=Math.min(w,h,d)*.09,iw=w-2*b,ih=h-2*b,x=-iw/2,y=-ih/2,r=Math.min(b*1.2,iw/2,ih/2)*.8;
+  var s=new THREE.Shape();
+  s.moveTo(x+r,y);s.lineTo(x+iw-r,y);s.quadraticCurveTo(x+iw,y,x+iw,y+r);
+  s.lineTo(x+iw,y+ih-r);s.quadraticCurveTo(x+iw,y+ih,x+iw-r,y+ih);
+  s.lineTo(x+r,y+ih);s.quadraticCurveTo(x,y+ih,x,y+ih-r);
+  s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);
+  var g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:3,curveSegments:6});
+  g.translate(0,0,-(d-2*b)/2);
+  return RB[k]=g;
+}
+function box(w,h,d,m){
+  if(!m.map&&m.type!=='MeshBasicMaterial'&&Math.min(w,h,d)>.04)
+    return new THREE.Mesh(rgeo(w,h,d),m);
+  return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+}
 function cyl(rt,rb,h,s,m){return new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,s),m)}
 function plane(w,h,m){return new THREE.Mesh(new THREE.PlaneGeometry(w,h),m)}
 function label(w,h,t,r){var m=new THREE.MeshStandardMaterial({map:t,roughness:r===undefined?.52:r,metalness:.04});structMats.push(m);return plane(w,h,m)}
@@ -1511,7 +1529,7 @@ function initPost(){
     rtB=new THREE.WebGLRenderTarget(2,2,o);rtB.depthBuffer=false;
     qScene=new THREE.Scene();qCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
     qMesh=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);qMesh.frustumCulled=false;qScene.add(qMesh);
-    mBright=new THREE.ShaderMaterial({uniforms:{tD:{value:null},uT:{value:.60},uK:{value:.34}},vertexShader:QVS,
+    mBright=new THREE.ShaderMaterial({uniforms:{tD:{value:null},uT:{value:.52},uK:{value:.34}},vertexShader:QVS,
       fragmentShader:'uniform sampler2D tD;uniform float uT;uniform float uK;varying vec2 vUv;void main(){vec4 c=texture2D(tD,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));float k=smoothstep(uT,uT+uK,l);gl_FragColor=vec4(c.rgb*k,1.0);}'});
     mBlur=new THREE.ShaderMaterial({uniforms:{tD:{value:null},uDir:{value:new THREE.Vector2(1,0)},uRes:{value:new THREE.Vector2(2,2)}},vertexShader:QVS,
       fragmentShader:'uniform sampler2D tD;uniform vec2 uDir;uniform vec2 uRes;varying vec2 vUv;void main(){vec2 p=uDir/uRes;vec4 s=texture2D(tD,vUv)*0.227027;s+=texture2D(tD,vUv+p*1.3846)*0.316216;s+=texture2D(tD,vUv-p*1.3846)*0.316216;s+=texture2D(tD,vUv+p*3.2308)*0.070270;s+=texture2D(tD,vUv-p*3.2308)*0.070270;gl_FragColor=s;}'});
@@ -1542,6 +1560,24 @@ function renderPost(t){
 }
 
 function setLoad(p,t){$('ldBar').style.width=p+'%';$('ldTxt').textContent=t}
+function buildEnvMap(){
+  var es=new THREE.Scene();
+  var gc=document.createElement('canvas');gc.width=2;gc.height=256;
+  var cx=gc.getContext('2d'),gr=cx.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0,'#3a4c60');gr.addColorStop(.5,'#10161d');gr.addColorStop(1,'#05070a');
+  cx.fillStyle=gr;cx.fillRect(0,0,2,256);
+  var gt=new THREE.CanvasTexture(gc);gt.encoding=THREE.sRGBEncoding;
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(30,32,16),new THREE.MeshBasicMaterial({map:gt,side:THREE.BackSide})));
+  function panel(w,h,c,p){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+    m.position.set(p[0],p[1],p[2]);m.lookAt(0,0,0);es.add(m);
+  }
+  panel(14,5,new THREE.Color(5,4.6,4),[6,9,8]);
+  panel(5,14,new THREE.Color(1.2,2,3.4),[-12,3,-6]);
+  panel(10,2,new THREE.Color(2.5,1.4,.7),[0,-3,12]);
+  var pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(es,.02).texture;pm.dispose();
+}
 function build(){
   setLoad(12,'etching device labels…');buildTextures();
   setLoad(34,'mounting plate + TS35 rail…');
@@ -1553,7 +1589,7 @@ function build(){
     g.traverse(function(o){if(o.isMesh&&!o.userData.btn){o.userData.cid=i;pickables.push(o)}});
     scene.add(g);groups.push(g);d.group=g;
   });
-  setLoad(86,'lighting the booth…');buildEnv();initPost();
+  setLoad(86,'lighting the booth…');buildEnv();buildEnvMap();initPost();
   applyMood(S.mood);applyQuality(S.quality);
   setLoad(100,'ready');
 }
