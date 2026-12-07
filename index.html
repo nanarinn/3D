@@ -1443,6 +1443,134 @@ function buildMiniPC(dev){
   dev._pwrBtnMat=pwrBtnMat;dev._usbLeds=usbLedMats;
   return g;
 }
+/*MINIPC4*/
+function buildMiniPC(dev){
+  TX.nsPanel=tex(740,1600,function(x,w,h){
+    var g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5E646C');g.addColorStop(.5,'#4B5057');g.addColorStop(1,'#3E4348');
+    x.fillStyle=g;x.fillRect(0,0,w,h);
+    x.lineWidth=1;
+    for(var i=0;i<420;i++){var y=Math.random()*h;x.strokeStyle=Math.random()>.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.06)';x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke()}
+    x.fillStyle='#EDF1F5';x.textAlign='center';x.font=F(26,700);
+    x.fillText('POWER',180,210);
+    x.fillText('USB3.0',180,429);x.fillText('USB3.0',180,639);
+    x.fillText('COM1',180,909);x.fillText('COM2',180,1199);
+    x.strokeStyle='#F0F4F8';x.lineWidth=9;x.beginPath();x.arc(200,1416,30,.62,5.86);x.stroke();
+    x.fillStyle='#F0F4F8';x.beginPath();x.arc(228,1390,10,0,7);x.fill();
+    x.textAlign='left';x.font=F(54,700);x.fillText('3nStar',250,1436);
+    x.fillStyle='rgba(255,255,255,.07)';x.fillRect(0,0,w,4);
+  });
+  function rrShape(w,h,r){
+    var s=new THREE.Shape(),x=-w/2,y=-h/2;
+    s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);
+    s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);
+    s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);
+    return s;
+  }
+  var g=new THREE.Group();
+  var BW=.80,BH=1.62,BD=.66;
+  var bodyM=phys('nsBody4',{color:srgb('#2A2E33'),roughness:.38,metalness:.85,clearcoat:.3,clearcoatRoughness:.3});
+  var edgeM=phys('nsEdge4',{map:TX.brushedV,color:srgb('#3A3F45'),roughness:.34,metalness:.88,clearcoat:.3,clearcoatRoughness:.3});
+  var darkM=phys('nsDark4',{color:srgb('#15171A'),roughness:.4,metalness:.8});
+  var plateM=phys('nsPlate4',{map:TX.brushed,color:srgb('#6A7077'),roughness:.34,metalness:.9,clearcoat:.4,clearcoatRoughness:.25});
+  var b=box(BW,BH,BD,bodyM);b.position.set(0,.82,.16);b.castShadow=true;b.receiveShadow=true;g.add(b);
+  var inner=internals(.66,1.40);inner.position.set(0,.82,.20);g.add(inner);dev.inner=inner;
+  [-1,1].forEach(function(sd){
+    var wall=box(.055,BH,BD,edgeM);wall.position.set(sd*(BW/2+.012),.82,.16);wall.castShadow=true;g.add(wall);
+    [.46,-.14].forEach(function(z){
+      var round=cyl(.036,.036,BH,14,edgeM);round.position.set(sd*(BW/2+.018),.82,z);round.castShadow=true;g.add(round);
+    });
+    var slot=box(.018,.62,.05,darkM);slot.position.set(sd*(BW/2+.032),.82,.16);g.add(slot);
+  });
+  var lid=new THREE.Group();lid.position.set(0,1.63,.16);g.add(lid);
+  var finM=phys('nsFin4',{color:srgb('#1C1F23'),roughness:.3,metalness:.88,clearcoat:.4,clearcoatRoughness:.25});
+  var fins=new THREE.InstancedMesh(geo('nsfin4',function(){return new THREE.BoxGeometry(.024,.08,BD-.04)}),finM,19);
+  fins.castShadow=true;
+  var d=new THREE.Object3D();
+  for(var i=0;i<19;i++){d.position.set(-.36+i*.04,.04,0);d.updateMatrix();fins.setMatrixAt(i,d.matrix)}
+  lid.add(fins);
+  var lidBase=box(BW,.03,BD,darkM);lidBase.position.set(0,.005,0);lid.add(lidBase);
+  part(dev,lid,'Heatsink crown',[0,.82,-.10],[.18,0,0]);
+  var front=new THREE.Group();front.position.set(0,.82,.500);g.add(front);
+  var plate=new THREE.Mesh(geo('nsPlate4',function(){return new THREE.ExtrudeGeometry(rrShape(.84,1.72,.09),{depth:.05,bevelEnabled:true,bevelThickness:.012,bevelSize:.012,bevelSegments:2,curveSegments:8})}),plateM);
+  plate.position.z=-.045;plate.castShadow=true;front.add(plate);
+  var pl=label(.74,1.60,TX.nsPanel,.38);pl.position.set(0,0,.019);front.add(pl);
+  var slotM=mat('nsSlot4',{color:srgb('#07080A'),roughness:.9});
+  [.76,-.76].forEach(function(sy){
+    var sm=new THREE.Mesh(geo('nsSlot4',function(){return new THREE.ExtrudeGeometry(rrShape(.40,.05,.025),{depth:.01,bevelEnabled:false})}),slotM);
+    sm.position.set(0,sy,.019);front.add(sm);
+  });
+  var pwrRing=cyl(.056,.056,.014,26,phys('nsPwrRing',{color:srgb('#CBD2DA'),roughness:.2,metalness:.96,clearcoat:.5,clearcoatRoughness:.15}));
+  pwrRing.rotation.x=Math.PI/2;pwrRing.position.set(.08,.60,.024);front.add(pwrRing);
+  var pwrWell=cyl(.046,.046,.012,24,mat('nsPwrWell',{color:srgb('#1A1E23'),roughness:.85}));
+  pwrWell.rotation.x=Math.PI/2;pwrWell.position.set(.08,.60,.028);front.add(pwrWell);
+  var pwrBtnMat=emis('#BFE8FF',.3);
+  var pwrBtn=cyl(.040,.040,.024,26,pwrBtnMat);
+  pwrBtn.rotation.x=Math.PI/2;pwrBtn.position.set(.08,.60,.036);front.add(pwrBtn);
+  var glyphM=mat('nsGlyph',{color:srgb('#1A2028'),roughness:.5});
+  var glyph=new THREE.Mesh(new THREE.TorusGeometry(.019,.0038,6,22,Math.PI*1.62),glyphM);
+  glyph.position.set(.08,.60,.050);glyph.rotation.z=Math.PI*.69;front.add(glyph);
+  var glyphStem=box(.0038,.016,.004,glyphM);glyphStem.position.set(.08,.617,.050);front.add(glyphStem);
+  button(pwrBtn,{axis:new THREE.Vector3(0,0,1),travel:.013,kind:'toggle',label:'POWER',action:function(btn){
+    if(btn.userData.on){pwrBtnMat.emissiveIntensity=2.6;Snd.boot();toast('3nStar powered on')}
+    else{pwrBtnMat.emissiveIntensity=.3;toast('3nStar powered off')}
+  }});
+  var usbLedMats=[];
+  [[.02,.38],[.14,.38],[.02,.17],[.14,.17]].forEach(function(q,idx){
+    var u=usbA(.170,.068);u.rotation.z=-Math.PI/2;u.position.set(q[0],q[1],.026);front.add(u);
+    var actMat=emis('#4FE07A',.14);
+    var act=box(.022,.012,.008,actMat);act.position.set(q[0],q[1]+.098,.028);front.add(act);
+    usbLedMats.push(actMat);
+    var hit=box(.084,.184,.055,new THREE.MeshBasicMaterial({visible:false}));
+    hit.position.set(q[0],q[1],.036);front.add(hit);
+    button(hit,{axis:new THREE.Vector3(0,0,1),travel:.010,kind:'momentary',label:'USB 3.0 #'+(idx+1),action:function(){
+      actMat.emissiveIntensity=2.8;
+      setTimeout(function(){actMat.emissiveIntensity=.14},280);
+      toast('USB 3.0 port '+(idx+1)+' - device enumerated');
+    }});
+  });
+  [[.08,-.10],[.08,-.39]].forEach(function(q,idx){
+    var c=db9(.190,.074);c.rotation.z=Math.PI/2;c.position.set(q[0],q[1],.026);front.add(c);
+    var txMat=emis('#F2C230',.11),rxMat=emis('#4FE07A',.11);
+    var tx=box(.019,.011,.008,txMat);tx.position.set(q[0]+.075,q[1]+.02,.028);front.add(tx);
+    var rx=box(.019,.011,.008,rxMat);rx.position.set(q[0]+.075,q[1]-.02,.028);front.add(rx);
+    var hit=box(.084,.28,.055,new THREE.MeshBasicMaterial({visible:false}));
+    hit.position.set(q[0],q[1],.036);front.add(hit);
+    button(hit,{axis:new THREE.Vector3(0,0,1),travel:.010,kind:'momentary',label:'COM'+(idx+1)+' RS-232',action:function(){
+      Snd.serial();
+      [txMat,rxMat,txMat,rxMat].forEach(function(m,k){
+        setTimeout(function(){m.emissiveIntensity=2.6;setTimeout(function(){m.emissiveIntensity=.11},90)},k*70);
+      });
+      toast('COM'+(idx+1)+' - 115200 8N1 - frame transmitted');
+    }});
+  });
+  [[-.34,.66],[.34,.66],[-.34,-.62],[.34,-.62]].forEach(function(q){
+    var hs=hexScrew(.022);hs.position.set(q[0],q[1],.024);front.add(hs);
+  });
+  part(dev,front,'Front I/O panel',[0,0,.90],[-.30,0,0]);
+  var sl=label(.60,.78,TX.nsSide,.55);sl.rotation.y=-Math.PI/2;sl.position.set(-(BW/2+.045),.88,.16);g.add(sl);
+  var rear=new THREE.Group();rear.position.set(BW/2+.045,.64,.16);g.add(rear);
+  var rp=box(.022,.66,.56,edgeM);rear.add(rp);
+  var lan1=rj45(.155,.135,'data');lan1.rotation.y=Math.PI/2;lan1.position.set(.016,.17,-.11);rear.add(lan1);
+  var lan2=rj45(.155,.135,'idle');lan2.rotation.y=Math.PI/2;lan2.position.set(.016,.17,.13);rear.add(lan2);
+  var hdmi=box(.022,.058,.17,mat('nsHDMI',{color:srgb('#0E1216'),roughness:.85}));
+  hdmi.position.set(.016,-.15,-.07);rear.add(hdmi);
+  var vga=db9(.21,.078);vga.rotation.y=Math.PI/2;vga.position.set(.016,-.15,.17);rear.add(vga);
+  part(dev,rear,'Rear LAN / video block',[.66,0,.10],[0,0,0]);
+  var dc=new THREE.Group();dc.position.set(0,-.03,.32);g.add(dc);
+  var dcb=box(.30,.13,.19,mat('nsDC',{color:srgb('#1E2227'),roughness:.75}));dcb.castShadow=true;dc.add(dcb);
+  [-.075,.075].forEach(function(x){
+    var w=well(.027,.042);w.position.set(x,0,.095);dc.add(w);
+    var s=screw(.023);s.position.set(x,0,.088);dc.add(s);
+  });
+  part(dev,dc,'12 V DC input plug',[0,-.54,.28],[0,0,0]);
+  var clip=box(.28,.30,.06,mat('nsClip',{color:srgb('#3A4048'),roughness:.5,metalness:.5}));
+  clip.position.set(0,.28,-.18);g.add(clip);
+  var feet=box(BW-.10,.03,BD-.10,mat('nsFeet',{color:srgb('#14181D'),roughness:.9}));
+  feet.position.set(0,-.005,.16);g.add(feet);
+  dev._pwrBtnMat=pwrBtnMat;dev._usbLeds=usbLedMats;
+  return g;
+}
 function buildRouter(dev){
   var g=new THREE.Group();
   var shell=mat('rut',{color:srgb('#171C22'),roughness:.44,metalness:.42});
